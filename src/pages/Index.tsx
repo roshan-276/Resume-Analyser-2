@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { FileText, MessageSquare, BookOpen, PenTool, LogOut } from "lucide-react";
+import { FileText, MessageSquare, BookOpen, PenTool, LogOut, Sun, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -32,7 +32,12 @@ const features = [
   },
 ];
 
-const Index = () => {
+interface IndexProps {
+  isDark: boolean;
+  toggleTheme: () => void;
+}
+
+const Index = ({ isDark, toggleTheme }: IndexProps) => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -58,6 +63,13 @@ const Index = () => {
               {f.title}
             </Button>
           ))}
+          <button
+            onClick={toggleTheme}
+            className="p-2 rounded-full bg-card/80 backdrop-blur-sm border border-border hover:bg-accent transition-colors"
+            aria-label="Toggle theme"
+          >
+            {isDark ? <Sun className="w-4 h-4 text-foreground" /> : <Moon className="w-4 h-4 text-foreground" />}
+          </button>
           <Button variant="outline" size="sm" onClick={handleLogout} className="text-primary border-primary/30">
             <LogOut className="w-4 h-4 mr-1" /> Logout
           </Button>
