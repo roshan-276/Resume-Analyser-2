@@ -1,1 +1,13 @@
 project_id = "uqyidlorroaglsbkmmdy"
+
+[functions.analyze-resume]
+verify_jwt = false
+
+[functions.generate-interview-questions]
+verify_jwt = false
+
+[functions.career-mentor-chat]
+verify_jwt = false
+
+[functions.generate-resume]
+verify_jwt = false
