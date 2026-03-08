@@ -14,6 +14,7 @@ import ResumeReport from "./pages/ResumeReport";
 import InterviewPrep from "./pages/InterviewPrep";
 import CareerMentor from "./pages/CareerMentor";
 import ResumeBuilder from "./pages/ResumeBuilder";
+import JobRecommendations from "./pages/JobRecommendations";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
