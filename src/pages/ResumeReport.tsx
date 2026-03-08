@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Download, Briefcase, TrendingUp, Award, AlertCircle, User, Code, Heart, BookOpen, MessageSquare, Search, Shield } from "lucide-react";
+import { ArrowLeft, Download, Briefcase, TrendingUp, Award, AlertCircle, User, Code, Shield, BookOpen, MessageSquare, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -24,7 +24,6 @@ const ScoreCircle = ({ score }: { score: number }) => {
   const radius = 70;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (score / 100) * circumference;
-  const color = score >= 80 ? "hsl(var(--success))" : score >= 50 ? "hsl(40, 90%, 50%)" : "hsl(0, 84%, 60%)";
 
   return (
     <div className="relative w-44 h-44 mx-auto">
@@ -32,7 +31,7 @@ const ScoreCircle = ({ score }: { score: number }) => {
         <circle cx="80" cy="80" r={radius} fill="none" stroke="hsl(var(--border))" strokeWidth="10" />
         <motion.circle
           cx="80" cy="80" r={radius} fill="none"
-          stroke={color} strokeWidth="10" strokeLinecap="round"
+          stroke="hsl(var(--primary))" strokeWidth="10" strokeLinecap="round"
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset: offset }}
@@ -40,7 +39,7 @@ const ScoreCircle = ({ score }: { score: number }) => {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-4xl font-bold text-card-foreground">{score}</span>
+        <span className="text-4xl font-bold text-primary">{score}</span>
         <span className="text-xs text-muted-foreground font-medium">out of 100</span>
       </div>
     </div>
@@ -67,7 +66,7 @@ const SectionCard = ({ icon: Icon, title, children }: { icon: any; title: string
 const SkillBadge = ({ skill, variant = "default" }: { skill: string; variant?: "default" | "strength" }) => (
   <span className={`inline-block px-3 py-1.5 rounded-full text-sm font-medium border ${
     variant === "strength"
-      ? "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20"
+      ? "bg-success/10 text-success border-success/20"
       : "bg-primary/10 text-primary border-primary/20"
   }`}>
     {skill}
@@ -102,7 +101,6 @@ const ResumeReport = () => {
     const pw = doc.internal.pageSize.getWidth();
     const ph = doc.internal.pageSize.getHeight();
 
-    // Header
     doc.setFillColor(37, 99, 235);
     doc.rect(0, 0, pw, 35, "F");
     doc.setTextColor(255, 255, 255);
@@ -113,7 +111,6 @@ const ResumeReport = () => {
     doc.setFont("helvetica", "normal");
     doc.text(`${resume.user_name} • ${resume.user_email}`, pw / 2, 28, { align: "center" });
 
-    // Accent line
     doc.setFillColor(59, 130, 246);
     doc.rect(0, 35, pw, 2, "F");
 
@@ -155,42 +152,35 @@ const ResumeReport = () => {
       y += lines.length * 5.5 + 2;
     };
 
-    // ATS Score & Experience
     addSection("Overview", [37, 99, 235]);
     addText(`ATS Compatibility Score: ${resume.ats_score ?? "N/A"}/100`);
     addText(`Experience Level: ${resume.experience_level ?? "N/A"}`);
 
-    // Professional Summary
     if (resume.professional_summary) {
       addSection("Professional Summary", [16, 185, 129]);
       addText(resume.professional_summary);
     }
 
-    // Technical Skills
     if (resume.technical_skills?.length) {
       addSection("Technical Skills", [124, 58, 237]);
       resume.technical_skills.forEach(s => addBullet(s));
     }
 
-    // Strengths (Soft Skills)
     if (resume.soft_skills?.length) {
       addSection("Strengths", [5, 150, 105]);
       resume.soft_skills.forEach(s => addBullet(s));
     }
 
-    // Areas of Improvement
     if (resume.areas_of_improvement?.length) {
       addSection("Areas of Improvement", [225, 29, 72]);
       resume.areas_of_improvement.forEach(a => addBullet(a));
     }
 
-    // Recommended Jobs
     if (resume.recommended_jobs?.length) {
       addSection("Recommended Job Roles", [217, 119, 6]);
       resume.recommended_jobs.forEach(j => addBullet(j));
     }
 
-    // Footer
     doc.setFillColor(37, 99, 235);
     doc.rect(0, ph - 8, pw, 8, "F");
 
@@ -219,13 +209,11 @@ const ResumeReport = () => {
 
       <div className="flex justify-center px-4 pb-12">
         <div className="max-w-4xl w-full space-y-6">
-          {/* Header */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-8 text-center">
             <h1 className="text-4xl font-serif font-bold text-primary mb-1">Resume Evaluation Report</h1>
             <p className="text-muted-foreground">Comprehensive AI-powered analysis</p>
           </motion.div>
 
-          {/* Candidate + Score Row */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="glass-card p-6">
               <div className="flex items-center gap-2 mb-4">
@@ -257,7 +245,6 @@ const ResumeReport = () => {
             </motion.div>
           </div>
 
-          {/* Professional Summary - Detailed */}
           {resume.professional_summary && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6">
               <div className="flex items-center gap-2 mb-4">
@@ -270,7 +257,6 @@ const ResumeReport = () => {
             </motion.div>
           )}
 
-          {/* Skills Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {resume.technical_skills?.length ? (
               <SectionCard icon={Code} title="Technical Skills">
@@ -289,7 +275,6 @@ const ResumeReport = () => {
             ) : null}
           </div>
 
-          {/* Areas of Improvement */}
           {resume.areas_of_improvement?.length ? (
             <SectionCard icon={AlertCircle} title="Areas of Improvement">
               <ul className="space-y-3">
@@ -303,7 +288,6 @@ const ResumeReport = () => {
             </SectionCard>
           ) : null}
 
-          {/* Recommended Jobs */}
           {resume.recommended_jobs?.length ? (
             <SectionCard icon={Briefcase} title="Recommended Job Roles">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -317,10 +301,9 @@ const ResumeReport = () => {
             </SectionCard>
           ) : null}
 
-          {/* Actions */}
           <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6">
             <h3 className="text-lg font-serif font-semibold text-card-foreground text-center mb-4">Next Steps</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <Button onClick={() => navigate(`/job-recommendations?resumeId=${id}`)} className="bg-primary text-primary-foreground hover:bg-primary/90">
                 <Search className="w-4 h-4 mr-2" /> Find Jobs
               </Button>
@@ -330,11 +313,8 @@ const ResumeReport = () => {
               <Button onClick={() => navigate(`/career-mentor?resumeId=${id}`)} variant="outline" className="text-primary border-primary/30">
                 <MessageSquare className="w-4 h-4 mr-2" /> Career Mentor
               </Button>
-              <Button onClick={downloadFullSummaryPDF} className="bg-green-600 text-white hover:bg-green-700">
-                <Download className="w-4 h-4 mr-2" /> Full Summary
-              </Button>
-              <Button onClick={downloadFullSummaryPDF} variant="outline" className="text-primary border-primary/30">
-                <Download className="w-4 h-4 mr-2" /> Download PDF
+              <Button onClick={downloadFullSummaryPDF} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                <Download className="w-4 h-4 mr-2" /> Download Report
               </Button>
             </div>
           </motion.div>
