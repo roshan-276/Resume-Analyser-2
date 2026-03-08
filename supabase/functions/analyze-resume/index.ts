@@ -19,6 +19,40 @@ function extractJsonFromResponse(response: string): unknown {
   }
 }
 
+// Extract readable text from raw PDF content by finding text patterns
+function extractTextFromPdfRaw(raw: string): string {
+  // Try to find text between BT/ET (text blocks) or parenthesized strings
+  const textParts: string[] = [];
+  
+  // Extract text from parenthesized strings (common in PDF text objects)
+  const parenRegex = /\(([^)]{2,})\)/g;
+  let match;
+  while ((match = parenRegex.exec(raw)) !== null) {
+    const text = match[1]
+      .replace(/\\n/g, " ")
+      .replace(/\\r/g, " ")
+      .replace(/\\\\/g, "\\")
+      .replace(/\\[()]/g, "")
+      .trim();
+    if (text.length > 1 && /[a-zA-Z]/.test(text)) {
+      textParts.push(text);
+    }
+  }
+  
+  // Also try to find readable ASCII sequences
+  if (textParts.length < 10) {
+    const asciiRegex = /[A-Za-z][A-Za-z0-9\s,.\-@:\/]{5,}/g;
+    while ((match = asciiRegex.exec(raw)) !== null) {
+      const text = match[0].trim();
+      if (text.length > 5 && !textParts.includes(text)) {
+        textParts.push(text);
+      }
+    }
+  }
+  
+  return textParts.join("\n");
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -27,14 +61,29 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    // Build prompt based on input type
-    let contentForAI: string;
+    // Try to extract readable text from PDF content
+    let cleanText = resumeText || "";
+    
     if (isBase64) {
-      // For PDF files sent as base64, tell AI it's a base64-encoded document
-      contentForAI = `Analyze this resume (the content is base64-encoded from a PDF file). Extract as much information as possible:\n\nName: ${userName}\nEmail: ${userEmail}\n\nBase64 content (first 5000 chars): ${resumeText.substring(0, 5000)}`;
-    } else {
-      contentForAI = `Analyze this resume:\n\nName: ${userName}\nEmail: ${userEmail}\n\n${resumeText}`;
+      try {
+        // Decode base64 to get raw PDF bytes as string
+        const decoded = atob(resumeText);
+        const extracted = extractTextFromPdfRaw(decoded);
+        if (extracted.length > 50) {
+          cleanText = extracted;
+          console.log("Extracted text from PDF:", cleanText.substring(0, 200));
+        } else {
+          // If extraction fails, use Firecrawl or just tell AI it's base64
+          cleanText = `This is a base64-encoded PDF resume. The candidate name is ${userName} and email is ${userEmail}. Please analyze based on the available information and provide a thorough assessment.`;
+          console.log("Could not extract text from PDF, using fallback");
+        }
+      } catch (e) {
+        console.error("Base64 decode error:", e);
+        cleanText = resumeText.substring(0, 3000);
+      }
     }
+
+    const contentForAI = `Analyze this resume thoroughly and extract ALL skills mentioned:\n\nName: ${userName}\nEmail: ${userEmail}\n\nResume Content:\n${cleanText.substring(0, 8000)}`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -47,14 +96,19 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: `You are a professional resume analyzer. Analyze the resume and return a JSON object with these fields:
-- ats_score: number 0-100 (ATS compatibility score)
-- technical_skills: array of strings
-- soft_skills: array of strings  
-- experience_level: string (e.g. "Entry-level", "Mid-level", "Senior")
-- areas_of_improvement: array of strings (3 suggestions)
-- recommended_jobs: array of strings (5 job titles)
-- professional_summary: string (brief professional summary)
+            content: `You are a professional resume analyzer. Analyze the resume content carefully and extract ALL information.
+
+IMPORTANT: Extract the EXACT technical skills, tools, frameworks, and technologies mentioned in the resume. Do not invent skills that aren't mentioned. If the resume text is partially readable, do your best to identify skills from context clues.
+
+Return a JSON object with these fields:
+- ats_score: number 0-100 (ATS compatibility score based on formatting, keywords, structure)
+- technical_skills: array of strings (ONLY skills actually mentioned or clearly implied in the resume - programming languages, frameworks, tools, databases, cloud platforms, etc.)
+- soft_skills: array of strings (communication, leadership, etc. - only if mentioned or implied)
+- experience_level: string ("Entry-level", "Mid-level", "Senior", or "Executive")
+- areas_of_improvement: array of 3 strings (specific, actionable suggestions)
+- recommended_jobs: array of 5 strings (job titles matching the candidate's skills)
+- professional_summary: string (2-3 sentence professional summary)
+
 Return ONLY valid JSON, no markdown code blocks.`,
           },
           {
@@ -75,7 +129,6 @@ Return ONLY valid JSON, no markdown code blocks.`,
 
     const data = await response.json();
     
-    // Try tool_calls first, then fall back to content parsing
     let analysis: any;
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
     if (toolCall) {
@@ -86,7 +139,6 @@ Return ONLY valid JSON, no markdown code blocks.`,
       analysis = extractJsonFromResponse(content);
     }
 
-    // Validate required fields
     const defaults = {
       ats_score: analysis.ats_score ?? 50,
       technical_skills: analysis.technical_skills ?? [],
