@@ -14,7 +14,115 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      chat_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          resume_id: string | null
+          role: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          resume_id?: string | null
+          role: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          resume_id?: string | null
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_resume_id_fkey"
+            columns: ["resume_id"]
+            isOneToOne: false
+            referencedRelation: "resumes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      interview_questions: {
+        Row: {
+          created_at: string
+          id: string
+          questions: Json
+          resume_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          questions: Json
+          resume_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          questions?: Json
+          resume_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interview_questions_resume_id_fkey"
+            columns: ["resume_id"]
+            isOneToOne: false
+            referencedRelation: "resumes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      resumes: {
+        Row: {
+          areas_of_improvement: string[] | null
+          ats_score: number | null
+          created_at: string
+          experience_level: string | null
+          file_name: string | null
+          id: string
+          professional_summary: string | null
+          recommended_jobs: string[] | null
+          resume_text: string | null
+          soft_skills: string[] | null
+          technical_skills: string[] | null
+          user_email: string
+          user_name: string
+        }
+        Insert: {
+          areas_of_improvement?: string[] | null
+          ats_score?: number | null
+          created_at?: string
+          experience_level?: string | null
+          file_name?: string | null
+          id?: string
+          professional_summary?: string | null
+          recommended_jobs?: string[] | null
+          resume_text?: string | null
+          soft_skills?: string[] | null
+          technical_skills?: string[] | null
+          user_email: string
+          user_name: string
+        }
+        Update: {
+          areas_of_improvement?: string[] | null
+          ats_score?: number | null
+          created_at?: string
+          experience_level?: string | null
+          file_name?: string | null
+          id?: string
+          professional_summary?: string | null
+          recommended_jobs?: string[] | null
+          resume_text?: string | null
+          soft_skills?: string[] | null
+          technical_skills?: string[] | null
+          user_email?: string
+          user_name?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
