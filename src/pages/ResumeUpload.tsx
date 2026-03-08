@@ -1,27 +1,21 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Upload, ArrowLeft, LogOut } from "lucide-react";
+import { Upload, ArrowLeft, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
 const ResumeUpload = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
 
   const extractTextFromFile = async (file: File): Promise<string> => {
-    // For text files, read directly
     if (file.name.endsWith(".txt")) {
       return await file.text();
     }
-    // For PDF/DOC files, convert to base64 and let AI handle it
     const buffer = await file.arrayBuffer();
     const bytes = new Uint8Array(buffer);
     let binary = "";
@@ -33,36 +27,32 @@ const ResumeUpload = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !name || !email) {
-      toast({ title: "Error", description: "Please fill all fields and upload a resume", variant: "destructive" });
+    if (!file) {
+      toast({ title: "Error", description: "Please upload a resume file", variant: "destructive" });
       return;
     }
 
     setLoading(true);
     try {
-      // Upload file to storage
       const fileName = `${Date.now()}_${file.name}`;
       const { error: uploadError } = await supabase.storage.from("resumes").upload(fileName, file);
       if (uploadError) throw uploadError;
 
-      // Extract text / base64
       const resumeContent = await extractTextFromFile(file);
       const isBase64 = !file.name.endsWith(".txt");
 
-      // Call AI analysis
       const { data: analysis, error: fnError } = await supabase.functions.invoke("analyze-resume", {
-        body: { resumeText: resumeContent, userName: name, userEmail: email, isBase64 },
+        body: { resumeText: resumeContent, isBase64 },
       });
 
       if (fnError) throw fnError;
       if (analysis.error) throw new Error(analysis.error);
 
-      // Save to database - don't store raw file content, store the AI summary instead
       const { data: resume, error: dbError } = await supabase
         .from("resumes")
         .insert({
-          user_name: name,
-          user_email: email,
+          user_name: analysis.candidate_name || "Unknown",
+          user_email: analysis.candidate_email || "Not provided",
           resume_text: analysis.professional_summary || "Resume analyzed successfully",
           file_name: fileName,
           ats_score: analysis.ats_score,
@@ -96,66 +86,56 @@ const ResumeUpload = () => {
         </Button>
       </nav>
 
-      <div className="flex items-center justify-center px-4 pt-8">
+      <div className="flex items-center justify-center px-4 pt-16">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="glass-card max-w-xl w-full p-10"
         >
-          <h1 className="text-3xl font-serif font-bold text-primary text-center mb-8">
-            Upload Your Resume
-          </h1>
+          <div className="text-center mb-8">
+            <div className="w-16 h-16 rounded-2xl bg-primary/15 flex items-center justify-center mx-auto mb-4">
+              <FileText className="w-8 h-8 text-primary" />
+            </div>
+            <h1 className="text-3xl font-serif font-bold text-primary">Upload Your Resume</h1>
+            <p className="text-muted-foreground mt-2 text-sm">
+              Upload your resume and our AI will extract all details, analyze skills, and provide a comprehensive report.
+            </p>
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <Label htmlFor="name" className="text-card-foreground">Full Name</Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter your name"
-                className="mt-1"
+            <div
+              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
+                file ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-accent/30"
+              }`}
+              onClick={() => document.getElementById("resume-input")?.click()}
+            >
+              <Upload className={`w-10 h-10 mx-auto mb-3 ${file ? "text-primary" : "text-muted-foreground"}`} />
+              {file ? (
+                <>
+                  <p className="text-card-foreground font-medium">{file.name}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{(file.size / 1024).toFixed(1)} KB • Click to change</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-card-foreground font-medium">Click to upload your resume</p>
+                  <p className="text-xs text-muted-foreground mt-1">Supports PDF, TXT, DOC, DOCX</p>
+                </>
+              )}
+              <input
+                id="resume-input"
+                type="file"
+                accept=".pdf,.txt,.doc,.docx"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                className="hidden"
               />
-            </div>
-
-            <div>
-              <Label htmlFor="email" className="text-card-foreground">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email"
-                className="mt-1"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="resume" className="text-card-foreground">Upload Resume (PDF/TXT)</Label>
-              <div className="mt-1 flex items-center gap-3">
-                <label className="flex items-center gap-2 px-4 py-2 border border-input rounded-lg cursor-pointer hover:bg-accent transition-colors">
-                  <Upload className="w-4 h-4" />
-                  <span className="text-sm">Choose File</span>
-                  <input
-                    id="resume"
-                    type="file"
-                    accept=".pdf,.txt,.doc,.docx"
-                    onChange={(e) => setFile(e.target.files?.[0] || null)}
-                    className="hidden"
-                  />
-                </label>
-                <span className="text-sm text-muted-foreground">
-                  {file ? file.name : "No file chosen"}
-                </span>
-              </div>
             </div>
 
             <Button
               type="submit"
-              disabled={loading}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              disabled={loading || !file}
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12 text-base"
             >
-              {loading ? "Analyzing..." : "Submit & Analyze"}
+              {loading ? "Analyzing Resume..." : "Analyze Resume"}
             </Button>
           </form>
         </motion.div>

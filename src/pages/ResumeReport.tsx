@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Download, Briefcase, TrendingUp, Award, AlertCircle, User, Code, Heart, BookOpen, MessageSquare, Search } from "lucide-react";
+import { ArrowLeft, Download, Briefcase, TrendingUp, Award, AlertCircle, User, Code, Heart, BookOpen, MessageSquare, Search, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -64,8 +64,12 @@ const SectionCard = ({ icon: Icon, title, children }: { icon: any; title: string
   </motion.div>
 );
 
-const SkillBadge = ({ skill }: { skill: string }) => (
-  <span className="inline-block px-3 py-1.5 rounded-full text-sm font-medium bg-primary/10 text-primary border border-primary/20">
+const SkillBadge = ({ skill, variant = "default" }: { skill: string; variant?: "default" | "strength" }) => (
+  <span className={`inline-block px-3 py-1.5 rounded-full text-sm font-medium border ${
+    variant === "strength"
+      ? "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20"
+      : "bg-primary/10 text-primary border-primary/20"
+  }`}>
     {skill}
   </span>
 );
@@ -92,57 +96,105 @@ const ResumeReport = () => {
     fetchResume();
   }, [id]);
 
-  const downloadPDF = () => {
+  const downloadFullSummaryPDF = () => {
     if (!resume) return;
     const doc = new jsPDF();
-    doc.setFontSize(20);
-    doc.text("Resume Evaluation Report", 105, 20, { align: "center" });
-    doc.setFontSize(12);
-    doc.text(`Candidate: ${resume.user_name}`, 20, 40);
-    doc.text(`Email: ${resume.user_email}`, 20, 48);
-    doc.text(`ATS Score: ${resume.ats_score}%`, 20, 56);
-    doc.text(`Experience Level: ${resume.experience_level || "N/A"}`, 20, 64);
-    let y = 80;
+    const pw = doc.internal.pageSize.getWidth();
+    const ph = doc.internal.pageSize.getHeight();
+
+    // Header
+    doc.setFillColor(37, 99, 235);
+    doc.rect(0, 0, pw, 35, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(22);
+    doc.setFont("helvetica", "bold");
+    doc.text("Resume Analysis Report", pw / 2, 18, { align: "center" });
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${resume.user_name} • ${resume.user_email}`, pw / 2, 28, { align: "center" });
+
+    // Accent line
+    doc.setFillColor(59, 130, 246);
+    doc.rect(0, 35, pw, 2, "F");
+
+    let y = 48;
+
+    const addSection = (title: string, color: number[]) => {
+      if (y > ph - 30) { doc.addPage(); y = 20; }
+      doc.setFillColor(color[0], color[1], color[2]);
+      doc.roundedRect(15, y - 4, pw - 30, 9, 2, 2, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "bold");
+      doc.text(title.toUpperCase(), 20, y + 2);
+      y += 14;
+    };
+
+    const addText = (text: string) => {
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      const lines = doc.splitTextToSize(text, 170);
+      for (const line of lines) {
+        if (y > ph - 20) { doc.addPage(); y = 20; }
+        doc.text(line, 20, y);
+        y += 5.5;
+      }
+      y += 3;
+    };
+
+    const addBullet = (text: string) => {
+      if (y > ph - 20) { doc.addPage(); y = 20; }
+      doc.setFillColor(59, 130, 246);
+      doc.circle(22, y - 1.2, 1.2, "F");
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      const lines = doc.splitTextToSize(text, 155);
+      doc.text(lines, 27, y);
+      y += lines.length * 5.5 + 2;
+    };
+
+    // ATS Score & Experience
+    addSection("Overview", [37, 99, 235]);
+    addText(`ATS Compatibility Score: ${resume.ats_score ?? "N/A"}/100`);
+    addText(`Experience Level: ${resume.experience_level ?? "N/A"}`);
+
+    // Professional Summary
     if (resume.professional_summary) {
-      doc.setFontSize(14);
-      doc.text("Professional Summary:", 20, y);
-      doc.setFontSize(11);
-      const lines = doc.splitTextToSize(resume.professional_summary, 170);
-      doc.text(lines, 20, y + 10);
-      y += 10 + lines.length * 6;
+      addSection("Professional Summary", [16, 185, 129]);
+      addText(resume.professional_summary);
     }
+
+    // Technical Skills
     if (resume.technical_skills?.length) {
-      y += 8;
-      doc.setFontSize(14);
-      doc.text("Technical Skills:", 20, y);
-      doc.setFontSize(11);
-      resume.technical_skills.forEach((s, i) => { if (y + 10 + i * 7 > 280) { doc.addPage(); y = 20; } doc.text(`• ${s}`, 25, y + 10 + i * 7); });
-      y += 10 + resume.technical_skills.length * 7;
+      addSection("Technical Skills", [124, 58, 237]);
+      resume.technical_skills.forEach(s => addBullet(s));
     }
+
+    // Strengths (Soft Skills)
     if (resume.soft_skills?.length) {
-      y += 8;
-      doc.setFontSize(14);
-      doc.text("Soft Skills:", 20, y);
-      doc.setFontSize(11);
-      resume.soft_skills.forEach((s, i) => { if (y + 10 + i * 7 > 280) { doc.addPage(); y = 20; } doc.text(`• ${s}`, 25, y + 10 + i * 7); });
-      y += 10 + resume.soft_skills.length * 7;
+      addSection("Strengths", [5, 150, 105]);
+      resume.soft_skills.forEach(s => addBullet(s));
     }
+
+    // Areas of Improvement
     if (resume.areas_of_improvement?.length) {
-      y += 8;
-      doc.setFontSize(14);
-      doc.text("Areas of Improvement:", 20, y);
-      doc.setFontSize(11);
-      resume.areas_of_improvement.forEach((a, i) => { if (y + 10 + i * 7 > 280) { doc.addPage(); y = 20; } doc.text(`• ${a}`, 25, y + 10 + i * 7); });
-      y += 10 + resume.areas_of_improvement.length * 7;
+      addSection("Areas of Improvement", [225, 29, 72]);
+      resume.areas_of_improvement.forEach(a => addBullet(a));
     }
+
+    // Recommended Jobs
     if (resume.recommended_jobs?.length) {
-      y += 8;
-      doc.setFontSize(14);
-      doc.text("Recommended Job Roles:", 20, y);
-      doc.setFontSize(11);
-      resume.recommended_jobs.forEach((j, i) => { if (y + 10 + i * 7 > 280) { doc.addPage(); y = 20; } doc.text(`• ${j}`, 25, y + 10 + i * 7); });
+      addSection("Recommended Job Roles", [217, 119, 6]);
+      resume.recommended_jobs.forEach(j => addBullet(j));
     }
-    doc.save(`${resume.user_name.replace(/\s+/g, "_")}_report.pdf`);
+
+    // Footer
+    doc.setFillColor(37, 99, 235);
+    doc.rect(0, ph - 8, pw, 8, "F");
+
+    doc.save(`${resume.user_name.replace(/\s+/g, "_")}_full_analysis.pdf`);
   };
 
   if (loading) {
@@ -205,7 +257,7 @@ const ResumeReport = () => {
             </motion.div>
           </div>
 
-          {/* Professional Summary */}
+          {/* Professional Summary - Detailed */}
           {resume.professional_summary && (
             <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6">
               <div className="flex items-center gap-2 mb-4">
@@ -214,7 +266,7 @@ const ResumeReport = () => {
                 </div>
                 <h2 className="text-lg font-serif font-semibold text-card-foreground">Professional Summary</h2>
               </div>
-              <p className="text-card-foreground leading-relaxed">{resume.professional_summary}</p>
+              <p className="text-card-foreground leading-relaxed text-sm">{resume.professional_summary}</p>
             </motion.div>
           )}
 
@@ -229,9 +281,9 @@ const ResumeReport = () => {
             ) : null}
 
             {resume.soft_skills?.length ? (
-              <SectionCard icon={Heart} title="Soft Skills">
+              <SectionCard icon={Shield} title="Strengths">
                 <div className="flex flex-wrap gap-2">
-                  {resume.soft_skills.map((s, i) => <SkillBadge key={i} skill={s} />)}
+                  {resume.soft_skills.map((s, i) => <SkillBadge key={i} skill={s} variant="strength" />)}
                 </div>
               </SectionCard>
             ) : null}
@@ -268,7 +320,7 @@ const ResumeReport = () => {
           {/* Actions */}
           <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6">
             <h3 className="text-lg font-serif font-semibold text-card-foreground text-center mb-4">Next Steps</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <Button onClick={() => navigate(`/job-recommendations?resumeId=${id}`)} className="bg-primary text-primary-foreground hover:bg-primary/90">
                 <Search className="w-4 h-4 mr-2" /> Find Jobs
               </Button>
@@ -278,7 +330,10 @@ const ResumeReport = () => {
               <Button onClick={() => navigate(`/career-mentor?resumeId=${id}`)} variant="outline" className="text-primary border-primary/30">
                 <MessageSquare className="w-4 h-4 mr-2" /> Career Mentor
               </Button>
-              <Button onClick={downloadPDF} variant="outline" className="text-primary border-primary/30">
+              <Button onClick={downloadFullSummaryPDF} className="bg-green-600 text-white hover:bg-green-700">
+                <Download className="w-4 h-4 mr-2" /> Full Summary
+              </Button>
+              <Button onClick={downloadFullSummaryPDF} variant="outline" className="text-primary border-primary/30">
                 <Download className="w-4 h-4 mr-2" /> Download PDF
               </Button>
             </div>

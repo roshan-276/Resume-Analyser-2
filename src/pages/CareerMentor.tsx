@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Send, Bot, User } from "lucide-react";
+import { ArrowLeft, Send, Bot, User, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +11,17 @@ import ReactMarkdown from "react-markdown";
 type Msg = { role: "user" | "assistant"; content: string };
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/career-mentor-chat`;
+
+const sampleQuestions = [
+  "What are the top in-demand skills for 2025?",
+  "How do I transition from developer to tech lead?",
+  "Can you review my resume strengths and weaknesses?",
+  "What certifications should I pursue for cloud computing?",
+  "How do I negotiate a higher salary?",
+  "What are common mistakes in technical interviews?",
+  "How can I build a strong LinkedIn profile?",
+  "What's the best way to prepare for a career change?",
+];
 
 const CareerMentor = () => {
   const navigate = useNavigate();
@@ -40,10 +51,11 @@ const CareerMentor = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const sendMessage = async () => {
-    if (!input.trim() || isLoading) return;
+  const sendMessage = async (text?: string) => {
+    const msgText = text || input.trim();
+    if (!msgText || isLoading) return;
 
-    const userMsg: Msg = { role: "user", content: input.trim() };
+    const userMsg: Msg = { role: "user", content: msgText };
     const allMessages = [...messages, userMsg];
     setMessages(allMessages);
     setInput("");
@@ -129,14 +141,33 @@ const CareerMentor = () => {
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-6 space-y-4 max-h-[60vh]">
             {messages.length === 0 && (
-              <div className="text-center text-muted-foreground py-12">
+              <div className="text-center text-muted-foreground py-8">
                 <Bot className="w-12 h-12 mx-auto mb-4 text-primary/50" />
-                <p className="text-lg">Hi! I'm your AI Career Mentor.</p>
-                <p className="text-sm mt-2">
+                <p className="text-lg font-serif">Hi! I'm your AI Career Mentor.</p>
+                <p className="text-sm mt-2 mb-6">
                   {resumeContext
                     ? "I have your resume data. Ask me anything about your career!"
                     : "Upload a resume first for personalized advice, or ask general career questions."}
                 </p>
+
+                {/* Sample Questions */}
+                <div className="text-left max-w-lg mx-auto">
+                  <div className="flex items-center gap-2 mb-3 justify-center">
+                    <Sparkles className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-semibold text-card-foreground">Try asking:</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {sampleQuestions.map((q, i) => (
+                      <button
+                        key={i}
+                        onClick={() => sendMessage(q)}
+                        className="text-left text-xs px-3 py-2.5 rounded-lg border border-border/60 bg-card/50 hover:bg-primary/10 hover:border-primary/40 text-card-foreground transition-all duration-200"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
             {messages.map((msg, i) => (
