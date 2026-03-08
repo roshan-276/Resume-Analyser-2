@@ -265,11 +265,23 @@ const ResumeReport = () => {
             </SectionCard>
           ) : null}
 
-          {/* Download */}
-          <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="text-center pt-2 pb-4">
-            <Button onClick={downloadPDF} size="lg" className="bg-primary text-primary-foreground hover:bg-primary/90">
-              <Download className="w-4 h-4 mr-2" /> Download Report (PDF)
-            </Button>
+          {/* Actions */}
+          <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6">
+            <h3 className="text-lg font-serif font-semibold text-card-foreground text-center mb-4">Next Steps</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <Button onClick={() => navigate(`/job-recommendations?resumeId=${id}`)} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                <Search className="w-4 h-4 mr-2" /> Find Jobs
+              </Button>
+              <Button onClick={() => navigate(`/interview-prep`)} variant="outline" className="text-primary border-primary/30">
+                <BookOpen className="w-4 h-4 mr-2" /> Interview Prep
+              </Button>
+              <Button onClick={() => navigate(`/career-mentor?resumeId=${id}`)} variant="outline" className="text-primary border-primary/30">
+                <MessageSquare className="w-4 h-4 mr-2" /> Career Mentor
+              </Button>
+              <Button onClick={downloadPDF} variant="outline" className="text-primary border-primary/30">
+                <Download className="w-4 h-4 mr-2" /> Download PDF
+              </Button>
+            </div>
           </motion.div>
         </div>
       </div>
