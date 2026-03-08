@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import ResetPassword from "./pages/ResetPassword";
 import ResumeUpload from "./pages/ResumeUpload";
 import ResumeReport from "./pages/ResumeReport";
 import InterviewPrep from "./pages/InterviewPrep";
@@ -25,6 +26,28 @@ const ProtectedRoute = ({ children, session }: { children: React.ReactNode; sess
 const App = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isDark, setIsDark] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("theme") === "dark";
+    }
+    return false;
+  });
+
+  const toggleTheme = () => {
+    setIsDark((prev) => {
+      const next = !prev;
+      localStorage.setItem("theme", next ? "dark" : "light");
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, [isDark]);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -55,8 +78,9 @@ const App = () => {
         <Sonner />
         <BrowserRouter>
           <Routes>
-            <Route path="/auth" element={session ? <Navigate to="/" replace /> : <Auth />} />
-            <Route path="/" element={<ProtectedRoute session={session}><Index /></ProtectedRoute>} />
+            <Route path="/auth" element={session ? <Navigate to="/" replace /> : <Auth isDark={isDark} toggleTheme={toggleTheme} />} />
+            <Route path="/reset-password" element={<ResetPassword isDark={isDark} toggleTheme={toggleTheme} />} />
+            <Route path="/" element={<ProtectedRoute session={session}><Index isDark={isDark} toggleTheme={toggleTheme} /></ProtectedRoute>} />
             <Route path="/upload" element={<ProtectedRoute session={session}><ResumeUpload /></ProtectedRoute>} />
             <Route path="/report/:id" element={<ProtectedRoute session={session}><ResumeReport /></ProtectedRoute>} />
             <Route path="/interview-prep" element={<ProtectedRoute session={session}><InterviewPrep /></ProtectedRoute>} />
