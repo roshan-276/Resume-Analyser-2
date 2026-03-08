@@ -4,6 +4,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
+import ResumeUpload from "./pages/ResumeUpload";
+import ResumeReport from "./pages/ResumeReport";
+import InterviewPrep from "./pages/InterviewPrep";
+import CareerMentor from "./pages/CareerMentor";
+import ResumeBuilder from "./pages/ResumeBuilder";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -16,7 +21,11 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+          <Route path="/upload" element={<ResumeUpload />} />
+          <Route path="/report/:id" element={<ResumeReport />} />
+          <Route path="/interview-prep" element={<InterviewPrep />} />
+          <Route path="/career-mentor" element={<CareerMentor />} />
+          <Route path="/resume-builder" element={<ResumeBuilder />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
