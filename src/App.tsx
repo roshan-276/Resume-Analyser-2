@@ -87,6 +87,7 @@ const App = () => {
             <Route path="/interview-prep" element={<ProtectedRoute session={session}><InterviewPrep /></ProtectedRoute>} />
             <Route path="/career-mentor" element={<ProtectedRoute session={session}><CareerMentor /></ProtectedRoute>} />
             <Route path="/resume-builder" element={<ProtectedRoute session={session}><ResumeBuilder /></ProtectedRoute>} />
+            <Route path="/job-recommendations" element={<ProtectedRoute session={session}><JobRecommendations /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
