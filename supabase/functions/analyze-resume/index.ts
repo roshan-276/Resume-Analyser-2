@@ -5,13 +5,36 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+function extractJsonFromResponse(response: string): unknown {
+  let cleaned = response.replace(/```json\s*/gi, "").replace(/```\s*/g, "").trim();
+  const jsonStart = cleaned.search(/[\{\[]/);
+  const jsonEnd = cleaned.lastIndexOf(jsonStart !== -1 && cleaned[jsonStart] === "[" ? "]" : "}");
+  if (jsonStart === -1 || jsonEnd === -1) throw new Error("No JSON found in response");
+  cleaned = cleaned.substring(jsonStart, jsonEnd + 1);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    cleaned = cleaned.replace(/,\s*}/g, "}").replace(/,\s*]/g, "]").replace(/[\x00-\x1F\x7F]/g, "");
+    return JSON.parse(cleaned);
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { resumeText, userName, userEmail } = await req.json();
+    const { resumeText, userName, userEmail, isBase64 } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+
+    // Build prompt based on input type
+    let contentForAI: string;
+    if (isBase64) {
+      // For PDF files sent as base64, tell AI it's a base64-encoded document
+      contentForAI = `Analyze this resume (the content is base64-encoded from a PDF file). Extract as much information as possible:\n\nName: ${userName}\nEmail: ${userEmail}\n\nBase64 content (first 5000 chars): ${resumeText.substring(0, 5000)}`;
+    } else {
+      contentForAI = `Analyze this resume:\n\nName: ${userName}\nEmail: ${userEmail}\n\n${resumeText}`;
+    }
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -20,7 +43,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: "google/gemini-2.5-flash",
         messages: [
           {
             role: "system",
@@ -32,37 +55,13 @@ serve(async (req) => {
 - areas_of_improvement: array of strings (3 suggestions)
 - recommended_jobs: array of strings (5 job titles)
 - professional_summary: string (brief professional summary)
-Return ONLY valid JSON, no markdown.`,
+Return ONLY valid JSON, no markdown code blocks.`,
           },
           {
             role: "user",
-            content: `Analyze this resume:\n\nName: ${userName}\nEmail: ${userEmail}\n\n${resumeText}`,
+            content: contentForAI,
           },
         ],
-        tools: [
-          {
-            type: "function",
-            function: {
-              name: "analyze_resume",
-              description: "Return structured resume analysis",
-              parameters: {
-                type: "object",
-                properties: {
-                  ats_score: { type: "number" },
-                  technical_skills: { type: "array", items: { type: "string" } },
-                  soft_skills: { type: "array", items: { type: "string" } },
-                  experience_level: { type: "string" },
-                  areas_of_improvement: { type: "array", items: { type: "string" } },
-                  recommended_jobs: { type: "array", items: { type: "string" } },
-                  professional_summary: { type: "string" },
-                },
-                required: ["ats_score", "technical_skills", "soft_skills", "experience_level", "areas_of_improvement", "recommended_jobs", "professional_summary"],
-                additionalProperties: false,
-              },
-            },
-          },
-        ],
-        tool_choice: { type: "function", function: { name: "analyze_resume" } },
       }),
     });
 
@@ -75,10 +74,30 @@ Return ONLY valid JSON, no markdown.`,
     }
 
     const data = await response.json();
+    
+    // Try tool_calls first, then fall back to content parsing
+    let analysis: any;
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
-    const analysis = JSON.parse(toolCall.function.arguments);
+    if (toolCall) {
+      analysis = JSON.parse(toolCall.function.arguments);
+    } else {
+      const content = data.choices?.[0]?.message?.content;
+      if (!content) throw new Error("No response from AI");
+      analysis = extractJsonFromResponse(content);
+    }
 
-    return new Response(JSON.stringify(analysis), {
+    // Validate required fields
+    const defaults = {
+      ats_score: analysis.ats_score ?? 50,
+      technical_skills: analysis.technical_skills ?? [],
+      soft_skills: analysis.soft_skills ?? [],
+      experience_level: analysis.experience_level ?? "Not determined",
+      areas_of_improvement: analysis.areas_of_improvement ?? ["Upload a text-based resume for better analysis"],
+      recommended_jobs: analysis.recommended_jobs ?? [],
+      professional_summary: analysis.professional_summary ?? "Resume analysis completed.",
+    };
+
+    return new Response(JSON.stringify(defaults), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {

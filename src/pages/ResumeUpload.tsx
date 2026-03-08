@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Upload, ArrowLeft } from "lucide-react";
+import { Upload, ArrowLeft, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,7 +17,18 @@ const ResumeUpload = () => {
   const [loading, setLoading] = useState(false);
 
   const extractTextFromFile = async (file: File): Promise<string> => {
-    return await file.text();
+    // For text files, read directly
+    if (file.name.endsWith(".txt")) {
+      return await file.text();
+    }
+    // For PDF/DOC files, convert to base64 and let AI handle it
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -34,23 +45,25 @@ const ResumeUpload = () => {
       const { error: uploadError } = await supabase.storage.from("resumes").upload(fileName, file);
       if (uploadError) throw uploadError;
 
-      // Extract text
-      const resumeText = await extractTextFromFile(file);
+      // Extract text / base64
+      const resumeContent = await extractTextFromFile(file);
+      const isBase64 = !file.name.endsWith(".txt");
 
       // Call AI analysis
       const { data: analysis, error: fnError } = await supabase.functions.invoke("analyze-resume", {
-        body: { resumeText, userName: name, userEmail: email },
+        body: { resumeText: resumeContent, userName: name, userEmail: email, isBase64 },
       });
 
       if (fnError) throw fnError;
+      if (analysis.error) throw new Error(analysis.error);
 
-      // Save to database
+      // Save to database - don't store raw file content, store the AI summary instead
       const { data: resume, error: dbError } = await supabase
         .from("resumes")
         .insert({
           user_name: name,
           user_email: email,
-          resume_text: resumeText,
+          resume_text: analysis.professional_summary || "Resume analyzed successfully",
           file_name: fileName,
           ats_score: analysis.ats_score,
           technical_skills: analysis.technical_skills,
@@ -90,7 +103,7 @@ const ResumeUpload = () => {
           className="glass-card max-w-xl w-full p-10"
         >
           <h1 className="text-3xl font-serif font-bold text-primary text-center mb-8">
-            User Registration
+            Upload Your Resume
           </h1>
 
           <form onSubmit={handleSubmit} className="space-y-6">
