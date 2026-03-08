@@ -20,17 +20,18 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: "google/gemini-2.5-flash",
         messages: [
           {
             role: "system",
             content: `You are a professional resume writer. Generate an ATS-friendly resume in clean, well-structured markdown format. The resume should:
-- Use clear section headers
+- Use clear section headers with ## for each section
 - Include bullet points for experience and skills
-- Be optimized for ATS scanning (use standard section names)
+- Be optimized for ATS scanning (use standard section names like "Professional Summary", "Skills", "Work Experience", "Education", "Certifications")
 - Be concise and impactful
 - Use action verbs and quantifiable achievements where possible
-Return the resume as a well-formatted markdown string.`,
+- Format contact info cleanly at the top
+Return ONLY the resume as markdown. Do not wrap in code blocks.`,
           },
           {
             role: "user",
@@ -49,13 +50,22 @@ Certifications: ${certifications || "Not provided"}`,
     });
 
     if (!response.ok) {
-      if (response.status === 429) return new Response(JSON.stringify({ error: "Rate limited" }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const errText = await response.text();
+      console.error("AI error:", response.status, errText);
+      if (response.status === 429) return new Response(JSON.stringify({ error: "Rate limited. Please try again in a moment." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       if (response.status === 402) return new Response(JSON.stringify({ error: "Payment required" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       throw new Error("AI error");
     }
 
     const data = await response.json();
-    const resumeMarkdown = data.choices?.[0]?.message?.content;
+    let resumeMarkdown = data.choices?.[0]?.message?.content || "";
+    
+    // Clean up any code block wrappers
+    resumeMarkdown = resumeMarkdown.replace(/^```(?:markdown)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+    if (!resumeMarkdown) {
+      throw new Error("Failed to generate resume content");
+    }
 
     return new Response(JSON.stringify({ resume: resumeMarkdown }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

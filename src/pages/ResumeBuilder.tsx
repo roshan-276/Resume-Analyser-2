@@ -43,6 +43,8 @@ const ResumeBuilder = () => {
     try {
       const { data, error } = await supabase.functions.invoke("generate-resume", { body: form });
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (!data?.resume) throw new Error("No resume content received");
       setGeneratedResume(data.resume);
       toast({ title: "Success", description: "Resume generated!" });
     } catch (error: any) {
@@ -55,7 +57,8 @@ const ResumeBuilder = () => {
 
   const downloadPDF = () => {
     const doc = new jsPDF();
-    const lines = doc.splitTextToSize(generatedResume.replace(/[#*_`]/g, ""), 170);
+    const plainText = generatedResume.replace(/[#*_`]/g, "").replace(/\n{3,}/g, "\n\n");
+    const lines = doc.splitTextToSize(plainText, 170);
     doc.setFontSize(11);
     let y = 20;
     lines.forEach((line: string) => {
@@ -160,7 +163,7 @@ const ResumeBuilder = () => {
                 </Button>
               </div>
             </div>
-            <div className="prose prose-sm max-w-none bg-accent/20 rounded-xl p-6">
+            <div className="prose prose-sm max-w-none bg-accent/20 rounded-xl p-6 text-card-foreground">
               <ReactMarkdown>{generatedResume}</ReactMarkdown>
             </div>
           </motion.div>

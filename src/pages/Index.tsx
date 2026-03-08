@@ -1,7 +1,9 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { FileText, MessageSquare, BookOpen, PenTool } from "lucide-react";
+import { FileText, MessageSquare, BookOpen, PenTool, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 const features = [
   {
@@ -32,23 +34,33 @@ const features = [
 
 const Index = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    toast({ title: "Logged out", description: "You have been signed out" });
+    navigate("/auth");
+  };
 
   return (
     <div className="min-h-screen gradient-bg">
       <nav className="flex items-center justify-between px-8 py-4">
         <h2 className="font-serif text-xl font-bold text-primary">ResumeAI</h2>
-        <div className="flex gap-3">
+        <div className="flex gap-3 items-center">
           {features.map((f) => (
             <Button
               key={f.path}
               variant="ghost"
               size="sm"
               onClick={() => navigate(f.path)}
-              className="text-primary/80 hover:text-primary hover:bg-accent"
+              className="text-primary/80 hover:text-primary hover:bg-accent hidden md:inline-flex"
             >
               {f.title}
             </Button>
           ))}
+          <Button variant="outline" size="sm" onClick={handleLogout} className="text-primary border-primary/30">
+            <LogOut className="w-4 h-4 mr-1" /> Logout
+          </Button>
         </div>
       </nav>
 
