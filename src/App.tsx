@@ -14,6 +14,7 @@ import ResumeReport from "./pages/ResumeReport";
 import InterviewPrep from "./pages/InterviewPrep";
 import CareerMentor from "./pages/CareerMentor";
 import ResumeBuilder from "./pages/ResumeBuilder";
+import JobRecommendations from "./pages/JobRecommendations";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -86,6 +87,7 @@ const App = () => {
             <Route path="/interview-prep" element={<ProtectedRoute session={session}><InterviewPrep /></ProtectedRoute>} />
             <Route path="/career-mentor" element={<ProtectedRoute session={session}><CareerMentor /></ProtectedRoute>} />
             <Route path="/resume-builder" element={<ProtectedRoute session={session}><ResumeBuilder /></ProtectedRoute>} />
+            <Route path="/job-recommendations" element={<ProtectedRoute session={session}><JobRecommendations /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
